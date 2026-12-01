@@ -78,6 +78,28 @@ ADZUNA_APP_ID = os.getenv("ADZUNA_APP_ID", "")
 ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY", "")
 ADZUNA_COUNTRY = os.getenv("ADZUNA_COUNTRY", "fr")
 
+# Entreprises cibles (source « Entreprises cibles », via Adzuna). Liste séparée
+# par des virgules. « Nom=NomAdzuna » quand Adzuna connaît l'entreprise sous
+# un autre nom (ex. « Air France=AirFrance »). Un nom inconnu d'Adzuna marche
+# quand même (recherche par nom, un peu moins précise).
+_DEFAULT_TARGET_COMPANIES = (
+    "Air France=AirFrance, Airbus, RTE, EDF, Capgemini, Thales, Safran, "
+    "Orange, Sopra Steria=Sopra Steria Group, Renault Group, Dassault Systèmes, "
+    "Dassault Aviation, Alstom, SNCF, TotalEnergies, Engie, Naval Group, MBDA, "
+    "Schneider Electric"
+)
+TARGET_COMPANIES: list[tuple[str, str]] = [
+    (name.strip(), (alias or name).strip())
+    for name, _, alias in (
+        entry.partition("=")
+        for entry in os.getenv("TARGET_COMPANIES", _DEFAULT_TARGET_COMPANIES).split(",")
+    )
+    if name.strip()
+]
+# Durée (minutes) pendant laquelle les résultats d'une entreprise sont réutilisés
+# avant de réinterroger Adzuna : une requête par entreprise coûte du quota.
+TARGET_CACHE_MINUTES = int(os.getenv("TARGET_CACHE_MINUTES", "60"))
+
 # Notifications : canal au choix ("whatsapp" ou "telegram")
 NOTIFY_CHANNEL = os.getenv("NOTIFY_CHANNEL", "whatsapp").lower()
 
@@ -91,6 +113,11 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 
 # Intervalle de vérification des alertes, en minutes
 WATCH_INTERVAL_MINUTES = int(os.getenv("WATCH_INTERVAL_MINUTES", "15"))
+
+# Nombre max de pages lues par source à chaque passage de la veille. La veille
+# ne tourne les pages que si une source a publié plus d'offres que n'en
+# contient une page depuis le dernier passage ; ce plafond protège les quotas.
+WATCH_MAX_PAGES = max(1, int(os.getenv("WATCH_MAX_PAGES", "5")))
 
 # Jeton secret protégeant l'endpoint /api/cron/run (déclenchement externe).
 # À définir sur l'hébergeur ; si vide, la boucle interne reste utilisée en local.

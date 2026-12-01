@@ -10,12 +10,16 @@ import re
 
 from . import config, db
 from .providers.adzuna import AdzunaProvider
-from .providers.base import Offer, ProviderError
+from .providers.base import Offer, ProviderError, locations_compatible
 from .providers.france_travail import FranceTravailProvider
+from .providers.target_companies import TargetCompaniesProvider
 
-# Enregistre ici tout nouveau connecteur.
+# Enregistre ici tout nouveau connecteur. L'ordre compte pour les doublons :
+# une offre trouvée par plusieurs sources garde l'étiquette de la première
+# (« Entreprises cibles » passe donc avant « Adzuna », qui la trouve aussi).
 PROVIDERS = {
     "france_travail": FranceTravailProvider(),
+    "target_companies": TargetCompaniesProvider(),
     "adzuna": AdzunaProvider(),
 }
 
@@ -177,7 +181,8 @@ async def search_all(
     selected = {
         key: p for key, p in PROVIDERS.items() if not sources or key in sources
     }
-    applied = db.applied_fingerprints()  # offres où on a déjà postulé
+    # Offres où on a déjà postulé : empreintes exactes + clés de poste tolérantes
+    applied, applied_by_key = db.applied_index()
 
     async def run(key: str, provider):
         try:
@@ -192,20 +197,55 @@ async def search_all(
     offers: list[Offer] = []
     errors: dict[str, str] = {}
     seen_fingerprints: set[str] = set()
+    # Postes déjà retenus dans cette recherche : clé de poste → lieux
+    kept_by_key: dict[str, list[str]] = {}
     provider_totals: list[int] = []
+    per_page = max(1, config.MAX_RESULTS_PER_SOURCE)
+    # Pour chaque source dont la page est pleine (donc qui a peut-être une
+    # page suivante) : date de publication la plus ancienne de cette page,
+    # AVANT filtrage. Sert à la veille pour décider s'il faut lire plus loin.
+    provider_oldest: dict[str, str] = {}
 
     for key, result in results:
         if isinstance(result, ProviderError):
             errors[key] = str(result)
             continue
-        provider_offers, provider_total = result
+        # Un connecteur renvoie (offres, total), ou (offres, total, date) quand
+        # il fusionne plusieurs requêtes (entreprises cibles) : il calcule alors
+        # lui-même la date de référence pour la page suivante (None = fini).
+        provider_offers, provider_total = result[0], result[1]
         provider_totals.append(provider_total)
+        if len(result) > 2:
+            if result[2]:
+                provider_oldest[key] = result[2]
+        else:
+            dates = [o.published_at for o in provider_offers if o.published_at]
+            if len(provider_offers) >= per_page and dates:
+                provider_oldest[key] = min(dates)
         for offer in provider_offers:
             if offer.fingerprint in seen_fingerprints:
                 continue  # doublon inter-sites
             seen_fingerprints.add(offer.fingerprint)
             if offer.fingerprint in applied:
                 continue  # candidature déjà envoyée : on masque l'offre
+
+            # Même poste republié sous une variante (titre « H/F » / « F/H »,
+            # « Thales » / « THALES SA », « Brest » / « France »…).
+            job = offer.job_key
+            if job:
+                if any(locations_compatible(offer.location, loc)
+                       for loc, _ in applied_by_key.get(job, [])):
+                    continue  # déjà postulé à ce poste : on masque
+                if any(locations_compatible(offer.location, loc)
+                       for loc in kept_by_key.get(job, [])):
+                    continue  # doublon d'une offre déjà dans les résultats
+                if job in applied_by_key:
+                    # Même intitulé, même entreprise, mais une autre région :
+                    # peut-être un autre poste. On garde l'offre, avec un avertissement.
+                    loc, date = applied_by_key[job][0]
+                    offer.applied_elsewhere = f"{loc}, le {date[8:10]}/{date[5:7]}"
+                kept_by_key.setdefault(job, []).append(offer.location)
+
             offer.experience_years = estimate_min_years(offer)
             offer.contract_kind = detect_contract(offer)
             if not matches_experience(offer, experience_level):
@@ -222,7 +262,6 @@ async def search_all(
     # Tri : la plus récente d'abord
     offers.sort(key=lambda o: o.published_at or "", reverse=True)
 
-    per_page = max(1, config.MAX_RESULTS_PER_SOURCE)
     total = max(provider_totals) if provider_totals else 0
     pages = max(1, math.ceil(total / per_page)) if total else 1
 
@@ -234,4 +273,5 @@ async def search_all(
         "page": page,
         "pages": pages,
         "total": total,
+        "provider_oldest": provider_oldest,
     }

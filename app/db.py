@@ -35,6 +35,33 @@ def _connect() -> sqlite3.Connection:
         )
     except sqlite3.OperationalError:
         pass  # la colonne existe déjà
+    # 1 quand le passage initial de l'alerte a été fait (offres existantes
+    # mémorisées sans notification). Les alertes créées avant cette colonne
+    # valent 0 et seront initialisées au prochain passage de la veille.
+    try:
+        conn.execute(
+            "ALTER TABLE saved_searches ADD COLUMN baseline_done INTEGER NOT NULL DEFAULT 0"
+        )
+    except sqlite3.OperationalError:
+        pass
+    # Heure (UTC, ISO) du dernier passage réussi de la veille pour l'alerte :
+    # sert à savoir jusqu'où remonter dans les pages de résultats.
+    try:
+        conn.execute(
+            "ALTER TABLE saved_searches ADD COLUMN last_checked_at TEXT NOT NULL DEFAULT ''"
+        )
+    except sqlite3.OperationalError:
+        pass
+    # Offres déjà traitées PAR ALERTE : indépendant des recherches manuelles
+    # et des autres alertes, pour ne jamais « consommer » une nouveauté.
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS watch_seen (
+            watch_id    INTEGER NOT NULL,
+            fingerprint TEXT NOT NULL,
+            first_seen  TEXT NOT NULL,
+            PRIMARY KEY (watch_id, fingerprint)
+        )"""
+    )
     conn.execute(
         """CREATE TABLE IF NOT EXISTS applications (
             fingerprint  TEXT PRIMARY KEY,
@@ -77,12 +104,13 @@ def list_saved_searches() -> list[dict]:
     conn = _connect()
     try:
         rows = conn.execute(
-            "SELECT id, keywords, location, experience, sources, contract"
-            " FROM saved_searches ORDER BY id"
+            "SELECT id, keywords, location, experience, sources, contract,"
+            " baseline_done, last_checked_at FROM saved_searches ORDER BY id"
         ).fetchall()
         return [
             {"id": r[0], "keywords": r[1], "location": r[2],
-             "experience": r[3], "sources": r[4], "contract": r[5]}
+             "experience": r[3], "sources": r[4], "contract": r[5],
+             "baseline_done": bool(r[6]), "last_checked_at": r[7]}
             for r in rows
         ]
     finally:
@@ -93,8 +121,70 @@ def delete_saved_search(search_id: int) -> bool:
     conn = _connect()
     try:
         cur = conn.execute("DELETE FROM saved_searches WHERE id = ?", (search_id,))
+        conn.execute("DELETE FROM watch_seen WHERE watch_id = ?", (search_id,))
         conn.commit()
         return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# --------- Offres déjà traitées par alerte ---------
+
+def watch_unseen(watch_id: int, fingerprints: list[str]) -> set[str]:
+    """Renvoie les empreintes que cette alerte n'a encore jamais traitées.
+    Ne modifie rien : l'enregistrement se fait via mark_watch_seen, une fois
+    la notification envoyée avec succès."""
+    if not fingerprints:
+        return set()
+    conn = _connect()
+    try:
+        known = {
+            row[0]
+            for row in conn.execute(
+                f"SELECT fingerprint FROM watch_seen WHERE watch_id = ? AND "
+                f"fingerprint IN ({','.join('?' * len(fingerprints))})",
+                [watch_id, *fingerprints],
+            )
+        }
+        return set(fingerprints) - known
+    finally:
+        conn.close()
+
+
+def set_watch_checked(watch_id: int, checked_at: str) -> None:
+    """Enregistre l'heure du dernier passage réussi de la veille."""
+    conn = _connect()
+    try:
+        conn.execute(
+            "UPDATE saved_searches SET last_checked_at = ? WHERE id = ?",
+            (checked_at, watch_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def mark_watch_seen(
+    watch_id: int, fingerprints: list[str], baseline: bool = False
+) -> None:
+    """Mémorise les empreintes comme traitées pour cette alerte. Avec
+    baseline=True, marque aussi le passage initial de l'alerte comme fait
+    (et note l'heure, point de départ de la veille)."""
+    now = datetime.now(timezone.utc).isoformat()
+    conn = _connect()
+    try:
+        conn.executemany(
+            "INSERT OR IGNORE INTO watch_seen (watch_id, fingerprint, first_seen)"
+            " VALUES (?, ?, ?)",
+            [(watch_id, fp, now) for fp in fingerprints],
+        )
+        if baseline:
+            conn.execute(
+                "UPDATE saved_searches SET baseline_done = 1, last_checked_at = ?"
+                " WHERE id = ?",
+                (now, watch_id),
+            )
+        conn.commit()
     finally:
         conn.close()
 
@@ -200,3 +290,25 @@ def applied_fingerprints() -> set[str]:
         return {r[0] for r in conn.execute("SELECT fingerprint FROM applications")}
     finally:
         conn.close()
+
+
+def applied_index() -> tuple[set[str], dict[str, list[tuple[str, str]]]]:
+    """Candidatures, sous deux formes : empreintes exactes, et par clé de poste
+    tolérante (job_key) → [(lieu, date de candidature)], pour reconnaître une
+    même offre republiée avec un titre, une entreprise ou un lieu un peu différent."""
+    from .providers.base import job_key
+
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT fingerprint, title, company, location, applied_at FROM applications"
+        ).fetchall()
+    finally:
+        conn.close()
+    fingerprints = {r[0] for r in rows}
+    by_key: dict[str, list[tuple[str, str]]] = {}
+    for _, title, company, location, applied_at in rows:
+        key = job_key(title, company)
+        if key:
+            by_key.setdefault(key, []).append((location, applied_at))
+    return fingerprints, by_key

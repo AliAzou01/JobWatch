@@ -103,6 +103,7 @@ _LEVEL_LABELS = {"junior": "junior", "confirme": "confirmé", "senior": "senior"
 _CONTRACT_LABELS = {"cdi": "CDI", "cdd": "CDD", "alternance": "Alternance",
                     "stage": "Stage", "interim": "Intérim"}
 MAX_OFFERS_PER_MESSAGE = 8
+_APPLIED_WARNING = "\N{WARNING SIGN} Déjà postulé au même intitulé :"
 
 
 async def notify_new_offers(watch: dict, offers: list[dict]) -> None:
@@ -125,6 +126,8 @@ async def notify_new_offers(watch: dict, offers: list[dict]) -> None:
     for o in shown:
         plain_lines.append(f"\N{BULLET} {o['title']}")
         plain_lines.append(f"   {o['company']} — {o['location']}")
+        if o.get("applied_elsewhere"):
+            plain_lines.append(f"   {_APPLIED_WARNING} {o['applied_elsewhere']}")
         if o.get("url"):
             plain_lines.append(f"   {o['url']}")
         plain_lines.append("")
@@ -146,6 +149,10 @@ async def notify_new_offers(watch: dict, offers: list[dict]) -> None:
         )
         html_lines.append(f"\N{BULLET} {title}")
         html_lines.append(f"   {_esc_html(o['company'])} — {_esc_html(o['location'])}")
+        if o.get("applied_elsewhere"):
+            html_lines.append(
+                f"   {_APPLIED_WARNING} {_esc_html(o['applied_elsewhere'])}"
+            )
         html_lines.append("")
     if extra > 0:
         html_lines.append(f"… et {extra} autres dans l'interface.")

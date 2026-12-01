@@ -33,6 +33,9 @@ from .aggregator import PROVIDERS, search_all
 from .watcher import run_all_watches, watch_loop
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
+# httpx journalise chaque URL appelée, clés d'API comprises (Adzuna les passe
+# en paramètres d'URL) : on ne garde que ses avertissements.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @asynccontextmanager
@@ -104,6 +107,9 @@ async def create_watch(payload: WatchIn) -> dict:
     baseline = await search_all(
         payload.keywords, payload.location, selected,
         payload.experience, payload.contract,
+    )
+    db.mark_watch_seen(
+        watch["id"], [o["fingerprint"] for o in baseline["offers"]], baseline=True
     )
     return {"watch": watch, "baseline_count": baseline["count"]}
 

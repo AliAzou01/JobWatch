@@ -5,7 +5,34 @@ interface web, le backend interroge plusieurs sites d'emploi en parallèle via
 leurs API officielles, déduplique les résultats et met en avant les offres
 jamais vues auparavant (badge « NOUVEAU »).
 
-Sources incluses : **France Travail** (API Offres d'emploi v2) et **Adzuna**.
+Sources incluses : **France Travail** (API Offres d'emploi v2), **Adzuna**, et
+**Entreprises cibles** (offres d'une liste de grandes entreprises, via Adzuna).
+
+### Entreprises cibles
+
+Cette source ne renvoie que les offres publiées par les entreprises listées
+dans `TARGET_COMPANIES` (dans le `.env`), qui correspondent à tes mots-clés.
+Liste par défaut : Air France, Airbus, RTE, EDF, Capgemini, Thales, Safran,
+Orange, Sopra Steria, Renault Group, Dassault Systèmes, Dassault Aviation,
+Alstom, SNCF, TotalEnergies, Engie, Naval Group, MBDA, Schneider Electric.
+
+```
+TARGET_COMPANIES=Airbus, Thales, Air France=AirFrance, Ma Boîte
+```
+
+`Nom=NomAdzuna` sert quand Adzuna connaît l'entreprise sous un autre nom
+(c'est le cas d'« AirFrance » et de « Sopra Steria Group »). Un nom inconnu
+d'Adzuna fonctionne quand même, via une recherche par nom un peu moins précise.
+
+Pourquoi passer par Adzuna ? Les grands groupes publient sur Workday,
+SuccessFactors ou Taleo, qui n'ont pas d'API publique et sont protégés contre
+les robots. Adzuna collecte déjà les offres de leurs sites carrières.
+
+**Quota** : une requête Adzuna par entreprise et par recherche. Les résultats
+sont réutilisés pendant `TARGET_CACHE_MINUTES` (60 par défaut). Ton quota
+Adzuna est visible dans ton tableau de bord sur developer.adzuna.com : si tu
+reçois des erreurs « quota Adzuna atteint (429) », raccourcis la liste ou
+augmente `TARGET_CACHE_MINUTES`.
 
 ## Installation
 
@@ -98,6 +125,11 @@ d'offres d'emploi, à éviter pour des contenus sensibles.
 Dans l'interface, remplis tes critères puis « Créer une alerte ». Le passage
 initial mémorise les offres existantes ; seules les offres publiées ensuite
 déclencheront une notification. `WATCH_INTERVAL_MINUTES` règle la fréquence.
+
+À chaque passage, la veille lit la première page de résultats de chaque
+source. Si une source a publié plus d'offres qu'une page n'en contient depuis
+le dernier passage, elle lit automatiquement les pages suivantes, dans la
+limite de `WATCH_MAX_PAGES` (5 par défaut) pour préserver les quotas d'API.
 Les alertes ne tournent que quand le serveur est lancé : pense à le démarrer
 le matin, ou configure le Planificateur de tâches Windows pour le lancer à
 l'ouverture de session.
