@@ -1,0 +1,1456 @@
+<!-- 
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobWatch — veille d'offres d'emploi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #edf0f4;
+    --surface: #ffffff;
+    --ink: #101b2d;
+    --muted: #5a6577;
+    --line: #d8dee8;
+    --accent: #1f4fe0;
+    --accent-soft: #e7edfd;
+    --new: #ffd644;
+    --radius: 10px;
+    --font-display: "Space Grotesk", sans-serif;
+    --font-body: "Inter", sans-serif;
+    --font-mono: "IBM Plex Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px 80px; }
+
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 28px 0 8px;
+  }
+  .logo { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+  .logo span { color: var(--accent); }
+  .tagline { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+  /* ---- Console de recherche (élément signature) ---- */
+  .console {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-top: 20px;
+    box-shadow: 0 1px 2px rgba(16,27,45,.04);
+  }
+  .console h1 {
+    font-family: var(--font-display); font-weight: 700;
+    font-size: clamp(24px, 4vw, 34px); letter-spacing: -0.03em;
+    margin-bottom: 16px;
+  }
+  .fields { display: grid; grid-template-columns: 1fr 150px 160px 140px auto; gap: 10px; }
+  @media (max-width: 760px) { .fields { grid-template-columns: 1fr; } }
+  select {
+    font: inherit; color: var(--ink);
+    padding: 12px 10px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg);
+    width: 100%;
+  }
+  select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; background: var(--surface); }
+  input[type="text"] {
+    font: inherit; color: var(--ink);
+    padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg);
+    width: 100%;
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; background: var(--surface); }
+  button.go {
+    font-family: var(--font-display); font-weight: 700; font-size: 15px;
+    padding: 12px 26px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; cursor: pointer;
+  }
+  button.go:hover { background: #1740bd; }
+  button.go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button.go:disabled { opacity: .5; cursor: wait; }
+
+  .options { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; align-items: center; }
+  .options label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .recents { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    font-family: var(--font-mono); font-size: 12px;
+    background: var(--accent-soft); color: var(--accent);
+    border: none; border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  }
+  .chip:hover { background: #d6e0fb; }
+
+  /* ---- Alertes ---- */
+  .watches { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .watches-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .watches-head span { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  button.mkwatch {
+    font: inherit; font-size: 13px; font-weight: 600;
+    background: var(--surface); color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 8px;
+    padding: 7px 14px; cursor: pointer;
+  }
+  button.mkwatch:hover { background: var(--accent-soft); }
+  .watch-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; margin-top: 8px; font-size: 13px;
+  }
+  .watch-item .crit { font-family: var(--font-mono); font-size: 12px; }
+  .watch-item button {
+    font: inherit; font-size: 12px; color: var(--muted);
+    background: none; border: none; cursor: pointer; text-decoration: underline;
+  }
+  .watch-item button:hover { color: #8a2424; }
+  .watch-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* ---- Résultats ---- */
+  .statusline {
+    font-family: var(--font-mono); font-size: 13px; color: var(--muted);
+    margin: 26px 0 10px; display: flex; gap: 14px; flex-wrap: wrap;
+  }
+  .statusline .newcount { color: var(--ink); background: var(--new); padding: 1px 8px; border-radius: 4px; font-weight: 500; }
+  .error {
+    background: #fdeaea; border: 1px solid #f1c3c3; color: #8a2424;
+    border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 10px 0;
+  }
+  .offer {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    display: block; text-decoration: none; color: inherit;
+    transition: border-color .12s;
+  }
+  .offer:hover { border-color: var(--accent); }
+  .offer-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .offer h2 { font-family: var(--font-display); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+  .badge-new {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    background: var(--new); color: var(--ink);
+    padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+  }
+  .offer .meta {
+    font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+    margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  }
+  .offer .meta .src { color: var(--accent); }
+  .offer p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 48px 0; }
+
+  /* ---- Onglets ---- */
+  .tabs { display: flex; gap: 8px; margin-top: 24px; }
+  .tab {
+    font-family: var(--font-display); font-weight: 700; font-size: 14px;
+    padding: 9px 18px; border-radius: 8px 8px 0 0; cursor: pointer;
+    border: 1px solid var(--line); border-bottom: none;
+    background: var(--bg); color: var(--muted);
+  }
+  .tab.active { background: var(--surface); color: var(--ink); }
+
+  /* ---- Bouton "J'ai postulé" ---- */
+  .applybtn {
+    font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--accent); background: var(--accent-soft);
+    border: none; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .applybtn:hover { background: #d6e0fb; }
+  .cvbtn {
+    font: inherit; font-size: 12px; font-weight: 600;
+    color: #1d8a4b; background: #e2f6ea;
+    border: none; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .cvbtn:hover { background: #cceedb; }
+  .cvbtn:disabled { opacity: .6; cursor: wait; }
+  .prepbtn {
+    font: inherit; font-size: 12px; font-weight: 700;
+    color: #fff; background: var(--accent);
+    border: none; border-radius: 6px; padding: 5px 12px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .prepbtn:hover { background: #1740bd; }
+  .prepbtn:disabled { opacity: .6; cursor: wait; }
+
+  /* ---- Pagination ---- */
+  .pager { display: flex; gap: 6px; justify-content: center; margin: 22px 0; flex-wrap: wrap; }
+  .pager button {
+    font-family: var(--font-mono); font-size: 13px;
+    min-width: 36px; padding: 7px 10px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--ink); cursor: pointer;
+  }
+  .pager button:hover { border-color: var(--accent); }
+  .pager button.current { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pager button:disabled { opacity: .4; cursor: default; }
+
+  /* ---- Candidatures ---- */
+  .app-item {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px;
+    display: grid; grid-template-columns: 1fr auto auto; gap: 6px 14px; align-items: center;
+  }
+  @media (max-width: 640px) { .app-item { grid-template-columns: 1fr; } }
+  .app-item .info h2 { font-family: var(--font-display); font-size: 16px; font-weight: 500; }
+  .app-item .info h2 a { color: inherit; text-decoration: none; }
+  .app-item .info h2 a:hover { color: var(--accent); }
+  .app-item .info .meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .app-item select { padding: 8px 10px; font-size: 13px; }
+  .app-item select.st-postule { border-color: var(--accent); color: var(--accent); }
+  .app-item select.st-entretien { border-color: #1d8a4b; color: #1d8a4b; }
+  .app-item select.st-accepte { background: #e2f6ea; border-color: #1d8a4b; color: #1d8a4b; }
+  .app-item select.st-refuse { border-color: #c25555; color: #c25555; }
+  .app-item .rm { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; text-decoration: underline; }
+  .app-item .rm:hover { color: #8a2424; }
+  .empty strong { font-family: var(--font-display); display: block; font-size: 18px; color: var(--ink); margin-bottom: 6px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Job<span>Watch</span></div>
+    <div class="tagline">veille personnelle · France Travail + Adzuna</div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabSearch" type="button">Recherche</button>
+    <button class="tab" id="tabApps" type="button">Candidatures</button>
+  </div>
+
+  <div id="searchView">
+  <section class="console" aria-label="Recherche" style="margin-top:0;border-top-left-radius:0;">
+    <h1>Quels postes cherche-t-on aujourd'hui&nbsp;?</h1>
+    <form id="searchForm" class="fields">
+      <input type="text" id="q" placeholder="Mots-clés — ex. développeur python, data engineer…" autocomplete="off" required minlength="2">
+      <input type="text" id="location" placeholder="Ville, CP ou dépt (optionnel)" autocomplete="off">
+      <select id="experience" aria-label="Niveau d'expérience">
+        <option value="">Tous niveaux</option>
+        <option value="junior">Junior (≤ 2 ans ou non précisé)</option>
+        <option value="confirme">Confirmé (2–5 ans)</option>
+        <option value="senior">Senior (5 ans et +)</option>
+      </select>
+      <select id="contract" aria-label="Type de contrat">
+        <option value="">Tous contrats</option>
+        <option value="cdi">CDI (ou non précisé)</option>
+        <option value="cdd">CDD</option>
+        <option value="alternance">Alternance</option>
+        <option value="stage">Stage</option>
+        <option value="interim">Intérim</option>
+      </select>
+      <button type="submit" class="go" id="goBtn">Chercher</button>
+    </form>
+    <div class="options" id="sourcesBox" aria-label="Sources interrogées"></div>
+    <div class="recents" id="recents" aria-label="Recherches récentes"></div>
+    <div class="watches">
+      <div class="watches-head">
+        <span>&#128276; Alertes actives</span>
+        <button type="button" class="mkwatch" id="createWatchBtn">Créer une alerte avec ces critères</button>
+      </div>
+      <div id="watchList"></div>
+      <div class="watch-note" id="watchNote"></div>
+    </div>
+  </section>
+
+  <div class="statusline" id="statusline" hidden>
+    <span id="countLabel"></span>
+    <span class="newcount" id="newLabel" hidden></span>
+  </div>
+  <div id="errors"></div>
+  <main id="results" aria-live="polite"></main>
+  <nav class="pager" id="pager" aria-label="Pages"></nav>
+  </div>
+
+  <div id="appsView" hidden>
+    <div class="statusline"><span id="appsCount"></span></div>
+    <main id="appsList"></main>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById("searchForm");
+  const goBtn = document.getElementById("goBtn");
+  const resultsEl = document.getElementById("results");
+  const errorsEl = document.getElementById("errors");
+  const statusline = document.getElementById("statusline");
+  const countLabel = document.getElementById("countLabel");
+  const newLabel = document.getElementById("newLabel");
+  const recentsEl = document.getElementById("recents");
+  const sourcesBox = document.getElementById("sourcesBox");
+
+  let recentSearches = [];   // en mémoire pour la session
+  let availableSources = {};
+  let lastQuery = null;      // derniers critères, pour naviguer entre pages
+
+  async function loadSources() {
+    const res = await fetch("/api/sources");
+    availableSources = await res.json();
+    sourcesBox.innerHTML = "";
+    for (const [key, name] of Object.entries(availableSources)) {
+      const label = document.createElement("label");
+      label.innerHTML = `<input type="checkbox" value="${key}" checked> ${name}`;
+      sourcesBox.appendChild(label);
+    }
+  }
+
+  function renderRecents() {
+    recentsEl.innerHTML = "";
+    recentSearches.slice(0, 6).forEach(term => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = term;
+      b.onclick = () => { document.getElementById("q").value = term; form.requestSubmit(); };
+      recentsEl.appendChild(b);
+    });
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  }
+
+  function esc(s) {
+    const div = document.createElement("div");
+    div.textContent = s || "";
+    return div.innerHTML;
+  }
+
+  function renderPager(data) {
+    const pager = document.getElementById("pager");
+    pager.innerHTML = "";
+    if (!data.pages || data.pages <= 1) return;
+    const cur = data.page, last = data.pages;
+    const mk = (label, page, opts = {}) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      if (opts.current) b.className = "current";
+      b.disabled = !!opts.disabled;
+      if (!opts.disabled && !opts.current) b.onclick = () => runSearch(page);
+      return b;
+    };
+    pager.appendChild(mk("‹", cur - 1, { disabled: cur <= 1 }));
+    const windowStart = Math.max(1, cur - 3);
+    const windowEnd = Math.min(last, cur + 3);
+    if (windowStart > 1) { pager.appendChild(mk("1", 1)); if (windowStart > 2) pager.appendChild(mk("…", 0, { disabled: true })); }
+    for (let p = windowStart; p <= windowEnd; p++) pager.appendChild(mk(String(p), p, { current: p === cur }));
+    if (windowEnd < last) { if (windowEnd < last - 1) pager.appendChild(mk("…", 0, { disabled: true })); pager.appendChild(mk(String(last), last)); }
+    pager.appendChild(mk("›", cur + 1, { disabled: cur >= last }));
+  }
+
+  async function generateCvBlob(offer) {
+    const res = await fetch("/api/cv/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: offer.title,
+        company: offer.company,
+        location: offer.location,
+        description: offer.description_full || offer.description,
+      }),
+    });
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => ({}))).detail;
+      throw new Error(detail || `Le serveur a répondu ${res.status}.`);
+    }
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const m = disposition.match(/filename="(.+?)"/);
+    const filename = m ? m[1] : "cv_adapte.tex";
+    const blob = await res.blob();
+    return { blob, filename };
+  }
+
+  function triggerDownload(blob, filename) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function downloadCv(offer, btn) {
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.textContent = "Génération…";
+    try {
+      const { blob, filename } = await generateCvBlob(offer);
+      triggerDownload(blob, filename);
+    } catch (err) {
+      alert(`Génération du CV impossible : ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+
+  async function prepareApplication(offer, btn) {
+    if (!offer.url) {
+      alert("Cette offre n'a pas de lien direct pour postuler.");
+      return;
+    }
+    // Ouvre l'onglet de l'offre TOUT DE SUITE (un clic utilisateur est requis
+    // par le navigateur pour autoriser l'ouverture ; on ne peut pas le faire
+    // après l'attente réseau sans risquer un blocage de pop-up).
+    const offerTab = window.open(offer.url, "_blank", "noopener");
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.textContent = "Génération du CV…";
+    try {
+      const { blob, filename } = await generateCvBlob(offer);
+      triggerDownload(blob, filename);
+      btn.textContent = "✓ CV téléchargé";
+      if (!offerTab) {
+        // Pop-up bloquée : on rouvre via un lien cliquable de secours.
+        alert("Ton CV est téléchargé. Autorise les pop-ups ou clique sur l'offre pour l'ouvrir.");
+      }
+      setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 2500);
+    } catch (err) {
+      btn.textContent = original;
+      btn.disabled = false;
+      alert(`Le CV n'a pas pu être généré (${err.message}), mais l'offre est ouverte : tu peux postuler avec ton CV de base.`);
+    }
+  }
+
+  async function markApplied(offer, card) {
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(offer),
+      });
+      if (!res.ok) throw new Error(`Le serveur a répondu ${res.status}.`);
+      card.remove();
+      refreshAppsBadge();
+    } catch (err) {
+      alert(`Enregistrement impossible : ${err.message}`);
+    }
+  }
+
+  function renderOffers(data) {
+    statusline.hidden = false;
+    countLabel.textContent = data.count === 0
+      ? "0 offre trouvée"
+      : `${data.count} offre${data.count > 1 ? "s" : ""} trouvée${data.count > 1 ? "s" : ""}`;
+    newLabel.hidden = data.new_count === 0;
+    newLabel.textContent = `${data.new_count} nouveauté${data.new_count > 1 ? "s" : ""}`;
+
+    errorsEl.innerHTML = "";
+    for (const msg of Object.values(data.errors || {})) {
+      const div = document.createElement("div");
+      div.className = "error"; div.textContent = msg;
+      errorsEl.appendChild(div);
+    }
+
+    resultsEl.innerHTML = "";
+    renderPager(data);
+    if (data.count === 0) {
+      resultsEl.innerHTML = `<div class="empty"><strong>Aucune offre pour cette recherche</strong>
+        Essaie des mots-clés plus larges ou retire le filtre de lieu.</div>`;
+      return;
+    }
+    for (const o of data.offers) {
+      const a = document.createElement("a");
+      a.className = "offer"; a.href = o.url || "#"; a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = `
+        <div class="offer-top">
+          <h2>${esc(o.title)}</h2>
+          <span style="display:flex;gap:8px;align-items:center;">
+            ${o.is_new ? '<span class="badge-new">NOUVEAU</span>' : ""}
+            <button type="button" class="prepbtn" title="Génère ton CV adapté ET ouvre l'offre pour postuler, en un seul clic">⚡ Préparer ma candidature</button>
+            <button type="button" class="cvbtn" title="Génère un CV LaTeX adapté à cette offre à partir de ton cv_base.tex (via Gemini)">CV adapté</button>
+            <button type="button" class="applybtn" title="Clique ici après avoir postulé : l'offre sera retirée des recherches et suivie dans l'onglet Candidatures">Marquer comme postulée</button>
+          </span>
+        </div>
+        <div class="meta">
+          <span class="src">${esc(o.source)}</span>
+          <span>${esc(o.company)}</span>
+          <span>${esc(o.location)}</span>
+          ${o.contract_type ? `<span>${esc(o.contract_type)}</span>` : ""}
+          <span>${o.experience ? esc(o.experience) : (o.experience_years == null ? "Exp. non précisée · junior OK" : "")}</span>
+          ${o.salary ? `<span>${esc(o.salary)}</span>` : ""}
+          ${o.published_at ? `<span>${fmtDate(o.published_at)}</span>` : ""}
+        </div>
+        ${o.description ? `<p>${esc(o.description)}</p>` : ""}`;
+      a.querySelector(".applybtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        markApplied(o, a);
+      });
+      a.querySelector(".cvbtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        downloadCv(o, e.currentTarget);
+      });
+      a.querySelector(".prepbtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        prepareApplication(o, e.currentTarget);
+      });
+      resultsEl.appendChild(a);
+    }
+  }
+
+  async function runSearch(page = 1) {
+    const q = document.getElementById("q").value.trim();
+    if (!q) return;
+    lastQuery = {
+      q,
+      location: document.getElementById("location").value.trim(),
+      experience: document.getElementById("experience").value,
+      contract: document.getElementById("contract").value,
+      sources: [...sourcesBox.querySelectorAll("input:checked")].map(i => i.value).join(","),
+    };
+    goBtn.disabled = true; goBtn.textContent = "Recherche…";
+    try {
+      const params = new URLSearchParams({ ...lastQuery, page: String(page) });
+      const res = await fetch(`/api/search?${params}`);
+      if (!res.ok) throw new Error(`Le serveur a répondu ${res.status}.`);
+      renderOffers(await res.json());
+      recentSearches = [lastQuery.q, ...recentSearches.filter(t => t !== lastQuery.q)];
+      renderRecents();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      errorsEl.innerHTML = `<div class="error">Recherche impossible : ${esc(err.message)}</div>`;
+    } finally {
+      goBtn.disabled = false; goBtn.textContent = "Chercher";
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); runSearch(1); });
+
+  loadSources();
+
+  // ---- Alertes ----
+  const watchList = document.getElementById("watchList");
+  const watchNote = document.getElementById("watchNote");
+  const createWatchBtn = document.getElementById("createWatchBtn");
+  const LEVELS = { junior: "junior", confirme: "confirmé", senior: "senior" };
+  const CONTRACTS = { cdi: "CDI", cdd: "CDD", alternance: "Alternance", stage: "Stage", interim: "Intérim" };
+
+  async function loadWatches() {
+    try {
+      const res = await fetch("/api/watches");
+      const data = await res.json();
+      watchList.innerHTML = "";
+      if (!data.watches.length) {
+        watchNote.textContent = "Aucune alerte. Remplis le formulaire puis clique sur « Créer une alerte » : tu recevras une notification (WhatsApp ou Telegram selon ta config) dès qu'une nouvelle offre correspond.";
+        return;
+      }
+      watchNote.textContent = "Vérification automatique tant que le serveur tourne.";
+      for (const w of data.watches) {
+        const crit = [w.keywords, w.location, LEVELS[w.experience], CONTRACTS[w.contract]].filter(Boolean).join(" · ");
+        const div = document.createElement("div");
+        div.className = "watch-item";
+        div.innerHTML = `<span class="crit">${esc(crit)}</span>`;
+        const del = document.createElement("button");
+        del.textContent = "supprimer";
+        del.onclick = async () => {
+          await fetch(`/api/watches/${w.id}`, { method: "DELETE" });
+          loadWatches();
+        };
+        div.appendChild(del);
+        watchList.appendChild(div);
+      }
+    } catch (err) {
+      watchNote.textContent = "Impossible de charger les alertes.";
+    }
+  }
+
+  createWatchBtn.addEventListener("click", async () => {
+    const keywords = document.getElementById("q").value.trim();
+    if (keywords.length < 2) {
+      watchNote.textContent = "Saisis d'abord des mots-clés dans le champ de recherche.";
+      return;
+    }
+    createWatchBtn.disabled = true; createWatchBtn.textContent = "Création…";
+    try {
+      const res = await fetch("/api/watches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keywords,
+          location: document.getElementById("location").value.trim(),
+          experience: document.getElementById("experience").value,
+          contract: document.getElementById("contract").value,
+          sources: [...sourcesBox.querySelectorAll("input:checked")].map(i => i.value).join(","),
+        }),
+      });
+      if (!res.ok) throw new Error(`Le serveur a répondu ${res.status}.`);
+      const data = await res.json();
+      watchNote.textContent = `Alerte créée : ${data.baseline_count} offres actuelles mémorisées, tu seras notifié des suivantes.`;
+      loadWatches();
+    } catch (err) {
+      watchNote.textContent = `Création impossible : ${err.message}`;
+    } finally {
+      createWatchBtn.disabled = false;
+      createWatchBtn.textContent = "Créer une alerte avec ces critères";
+    }
+  });
+
+  loadWatches();
+
+  // ---- Onglets & candidatures ----
+  const tabSearch = document.getElementById("tabSearch");
+  const tabApps = document.getElementById("tabApps");
+  const searchView = document.getElementById("searchView");
+  const appsView = document.getElementById("appsView");
+  const appsList = document.getElementById("appsList");
+  const appsCount = document.getElementById("appsCount");
+  const STATUS_LABELS = { postule: "Postulé", relance: "Relancé", entretien: "Entretien", refuse: "Refusé", accepte: "Accepté 🎉" };
+
+  function showTab(which) {
+    const apps = which === "apps";
+    tabApps.classList.toggle("active", apps);
+    tabSearch.classList.toggle("active", !apps);
+    appsView.hidden = !apps;
+    searchView.hidden = apps;
+    if (apps) loadApplications();
+  }
+  tabSearch.addEventListener("click", () => showTab("search"));
+  tabApps.addEventListener("click", () => showTab("apps"));
+
+  async function refreshAppsBadge() {
+    try {
+      const res = await fetch("/api/applications");
+      const data = await res.json();
+      const n = data.applications.length;
+      tabApps.textContent = n ? `Candidatures (${n})` : "Candidatures";
+    } catch (e) { /* silencieux */ }
+  }
+
+  function fmtDateTime(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  async function loadApplications() {
+    try {
+      const res = await fetch("/api/applications");
+      const data = await res.json();
+      const apps = data.applications;
+      tabApps.textContent = apps.length ? `Candidatures (${apps.length})` : "Candidatures";
+      appsCount.textContent = apps.length
+        ? `${apps.length} candidature${apps.length > 1 ? "s" : ""} suivie${apps.length > 1 ? "s" : ""}`
+        : "";
+      appsList.innerHTML = "";
+      if (!apps.length) {
+        appsList.innerHTML = `<div class="empty"><strong>Aucune candidature pour l'instant</strong>
+          Depuis l'onglet Recherche, clique sur « ✓ J'ai postulé » sur une offre pour la suivre ici.</div>`;
+        return;
+      }
+      for (const app of apps) {
+        const div = document.createElement("div");
+        div.className = "app-item";
+        const title = app.url
+          ? `<a href="${app.url}" target="_blank" rel="noopener">${esc(app.title)}</a>`
+          : esc(app.title);
+        div.innerHTML = `
+          <div class="info">
+            <h2>${title}</h2>
+            <div class="meta">
+              <span>${esc(app.company)}</span>
+              <span>${esc(app.location)}</span>
+              ${app.contract_type ? `<span>${esc(app.contract_type)}</span>` : ""}
+              <span>Postulé le ${fmtDateTime(app.applied_at)}</span>
+              <span>${esc(app.source)}</span>
+            </div>
+          </div>`;
+        const sel = document.createElement("select");
+        sel.className = "st-" + app.status;
+        for (const st of data.statuses) {
+          const opt = document.createElement("option");
+          opt.value = st; opt.textContent = STATUS_LABELS[st] || st;
+          if (st === app.status) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", async () => {
+          await fetch(`/api/applications/${app.fingerprint}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: sel.value }),
+          });
+          sel.className = "st-" + sel.value;
+        });
+        const rm = document.createElement("button");
+        rm.className = "rm"; rm.type = "button"; rm.textContent = "retirer";
+        rm.onclick = async () => {
+          if (!confirm("Retirer cette candidature du suivi ? L'offre pourra réapparaître dans les recherches.")) return;
+          await fetch(`/api/applications/${app.fingerprint}`, { method: "DELETE" });
+          loadApplications();
+        };
+        div.appendChild(sel);
+        div.appendChild(rm);
+        appsList.appendChild(div);
+      }
+    } catch (err) {
+      appsList.innerHTML = `<div class="error">Chargement impossible : ${esc(err.message)}</div>`;
+    }
+  }
+
+  refreshAppsBadge();
+</script>
+</body>
+</html> -->
+
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobWatch — veille d'offres d'emploi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #edf0f4;
+    --surface: #ffffff;
+    --ink: #101b2d;
+    --muted: #5a6577;
+    --line: #d8dee8;
+    --accent: #1f4fe0;
+    --accent-soft: #e7edfd;
+    --new: #ffd644;
+    --radius: 10px;
+    --font-display: "Space Grotesk", sans-serif;
+    --font-body: "Inter", sans-serif;
+    --font-mono: "IBM Plex Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px 80px; }
+
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 28px 0 8px;
+  }
+  .logo { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+  .logo span { color: var(--accent); }
+  .tagline { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+  /* ---- Console de recherche (élément signature) ---- */
+  .console {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-top: 20px;
+    box-shadow: 0 1px 2px rgba(16,27,45,.04);
+  }
+  .console h1 {
+    font-family: var(--font-display); font-weight: 700;
+    font-size: clamp(24px, 4vw, 34px); letter-spacing: -0.03em;
+    margin-bottom: 16px;
+  }
+  .fields { display: grid; grid-template-columns: 1fr 150px 160px 140px auto; gap: 10px; }
+  @media (max-width: 760px) { .fields { grid-template-columns: 1fr; } }
+  select {
+    font: inherit; color: var(--ink);
+    padding: 12px 10px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg);
+    width: 100%;
+  }
+  select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; background: var(--surface); }
+  input[type="text"] {
+    font: inherit; color: var(--ink);
+    padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg);
+    width: 100%;
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; background: var(--surface); }
+  button.go {
+    font-family: var(--font-display); font-weight: 700; font-size: 15px;
+    padding: 12px 26px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; cursor: pointer;
+  }
+  button.go:hover { background: #1740bd; }
+  button.go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button.go:disabled { opacity: .5; cursor: wait; }
+
+  .options { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; align-items: center; }
+  .options label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .recents { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    font-family: var(--font-mono); font-size: 12px;
+    background: var(--accent-soft); color: var(--accent);
+    border: none; border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  }
+  .chip:hover { background: #d6e0fb; }
+
+  /* ---- Alertes ---- */
+  .watches { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .watches-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .watches-head span { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  button.mkwatch {
+    font: inherit; font-size: 13px; font-weight: 600;
+    background: var(--surface); color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 8px;
+    padding: 7px 14px; cursor: pointer;
+  }
+  button.mkwatch:hover { background: var(--accent-soft); }
+  .watch-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; margin-top: 8px; font-size: 13px;
+  }
+  .watch-item .crit { font-family: var(--font-mono); font-size: 12px; }
+  .watch-item button {
+    font: inherit; font-size: 12px; color: var(--muted);
+    background: none; border: none; cursor: pointer; text-decoration: underline;
+  }
+  .watch-item button:hover { color: #8a2424; }
+  .watch-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* ---- Résultats ---- */
+  .statusline {
+    font-family: var(--font-mono); font-size: 13px; color: var(--muted);
+    margin: 26px 0 10px; display: flex; gap: 14px; flex-wrap: wrap;
+  }
+  .statusline .newcount { color: var(--ink); background: var(--new); padding: 1px 8px; border-radius: 4px; font-weight: 500; }
+  .error {
+    background: #fdeaea; border: 1px solid #f1c3c3; color: #8a2424;
+    border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 10px 0;
+  }
+  .offer {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    display: block; text-decoration: none; color: inherit;
+    transition: border-color .12s;
+  }
+  .offer:hover { border-color: var(--accent); }
+  .offer-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .offer h2 { font-family: var(--font-display); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+  .badge-new {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    background: var(--new); color: var(--ink);
+    padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+  }
+  .offer .meta {
+    font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+    margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  }
+  .offer .meta .src { color: var(--accent); }
+  .offer p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 48px 0; }
+
+  /* ---- Onglets ---- */
+  .tabs { display: flex; gap: 8px; margin-top: 24px; }
+  .tab {
+    font-family: var(--font-display); font-weight: 700; font-size: 14px;
+    padding: 9px 18px; border-radius: 8px 8px 0 0; cursor: pointer;
+    border: 1px solid var(--line); border-bottom: none;
+    background: var(--bg); color: var(--muted);
+  }
+  .tab.active { background: var(--surface); color: var(--ink); }
+
+  /* ---- Bouton "J'ai postulé" ---- */
+  .applybtn {
+    font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--accent); background: var(--accent-soft);
+    border: none; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .applybtn:hover { background: #d6e0fb; }
+  .cvbtn {
+    font: inherit; font-size: 12px; font-weight: 600;
+    color: #1d8a4b; background: #e2f6ea;
+    border: none; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .cvbtn:hover { background: #cceedb; }
+  .cvbtn:disabled { opacity: .6; cursor: wait; }
+  .ltbtn {
+    font: inherit; font-size: 12px; font-weight: 600;
+    color: #8a5a00; background: #fdf0d5;
+    border: none; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .ltbtn:hover { background: #f8e4b3; }
+  .ltbtn:disabled { opacity: .6; cursor: wait; }
+  .prepbtn {
+    font: inherit; font-size: 12px; font-weight: 700;
+    color: #fff; background: var(--accent);
+    border: none; border-radius: 6px; padding: 5px 12px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .prepbtn:hover { background: #1740bd; }
+  .prepbtn:disabled { opacity: .6; cursor: wait; }
+
+  /* ---- Pagination ---- */
+  .pager { display: flex; gap: 6px; justify-content: center; margin: 22px 0; flex-wrap: wrap; }
+  .pager button {
+    font-family: var(--font-mono); font-size: 13px;
+    min-width: 36px; padding: 7px 10px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--ink); cursor: pointer;
+  }
+  .pager button:hover { border-color: var(--accent); }
+  .pager button.current { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pager button:disabled { opacity: .4; cursor: default; }
+
+  /* ---- Candidatures ---- */
+  .app-item {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px;
+    display: grid; grid-template-columns: 1fr auto auto; gap: 6px 14px; align-items: center;
+  }
+  @media (max-width: 640px) { .app-item { grid-template-columns: 1fr; } }
+  .app-item .info h2 { font-family: var(--font-display); font-size: 16px; font-weight: 500; }
+  .app-item .info h2 a { color: inherit; text-decoration: none; }
+  .app-item .info h2 a:hover { color: var(--accent); }
+  .app-item .info .meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .app-item select { padding: 8px 10px; font-size: 13px; }
+  .app-item select.st-postule { border-color: var(--accent); color: var(--accent); }
+  .app-item select.st-entretien { border-color: #1d8a4b; color: #1d8a4b; }
+  .app-item select.st-accepte { background: #e2f6ea; border-color: #1d8a4b; color: #1d8a4b; }
+  .app-item select.st-refuse { border-color: #c25555; color: #c25555; }
+  .app-item .rm { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; text-decoration: underline; }
+  .app-item .rm:hover { color: #8a2424; }
+  .empty strong { font-family: var(--font-display); display: block; font-size: 18px; color: var(--ink); margin-bottom: 6px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Job<span>Watch</span></div>
+    <div class="tagline">veille personnelle · France Travail + Adzuna</div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabSearch" type="button">Recherche</button>
+    <button class="tab" id="tabApps" type="button">Candidatures</button>
+  </div>
+
+  <div id="searchView">
+  <section class="console" aria-label="Recherche" style="margin-top:0;border-top-left-radius:0;">
+    <h1>Quels postes cherche-t-on aujourd'hui&nbsp;?</h1>
+    <form id="searchForm" class="fields">
+      <input type="text" id="q" placeholder="Mots-clés — ex. développeur python, data engineer…" autocomplete="off" required minlength="2">
+      <input type="text" id="location" placeholder="Ville, CP ou dépt (optionnel)" autocomplete="off">
+      <select id="experience" aria-label="Niveau d'expérience">
+        <option value="">Tous niveaux</option>
+        <option value="junior">Junior (≤ 2 ans ou non précisé)</option>
+        <option value="confirme">Confirmé (2–5 ans)</option>
+        <option value="senior">Senior (5 ans et +)</option>
+      </select>
+      <select id="contract" aria-label="Type de contrat">
+        <option value="">Tous contrats</option>
+        <option value="cdi">CDI (ou non précisé)</option>
+        <option value="cdd">CDD</option>
+        <option value="alternance">Alternance</option>
+        <option value="stage">Stage</option>
+        <option value="interim">Intérim</option>
+      </select>
+      <button type="submit" class="go" id="goBtn">Chercher</button>
+    </form>
+    <div class="options" id="sourcesBox" aria-label="Sources interrogées"></div>
+    <div class="recents" id="recents" aria-label="Recherches récentes"></div>
+    <div class="watches">
+      <div class="watches-head">
+        <span>&#128276; Alertes actives</span>
+        <button type="button" class="mkwatch" id="createWatchBtn">Créer une alerte avec ces critères</button>
+      </div>
+      <div id="watchList"></div>
+      <div class="watch-note" id="watchNote"></div>
+    </div>
+  </section>
+
+  <div class="statusline" id="statusline" hidden>
+    <span id="countLabel"></span>
+    <span class="newcount" id="newLabel" hidden></span>
+  </div>
+  <div id="errors"></div>
+  <main id="results" aria-live="polite"></main>
+  <nav class="pager" id="pager" aria-label="Pages"></nav>
+  </div><!-- /searchView -->
+
+  <div id="appsView" hidden>
+    <div class="statusline"><span id="appsCount"></span></div>
+    <main id="appsList"></main>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById("searchForm");
+  const goBtn = document.getElementById("goBtn");
+  const resultsEl = document.getElementById("results");
+  const errorsEl = document.getElementById("errors");
+  const statusline = document.getElementById("statusline");
+  const countLabel = document.getElementById("countLabel");
+  const newLabel = document.getElementById("newLabel");
+  const recentsEl = document.getElementById("recents");
+  const sourcesBox = document.getElementById("sourcesBox");
+
+  let recentSearches = [];   // en mémoire pour la session
+  let availableSources = {};
+  let lastQuery = null;      // derniers critères, pour naviguer entre pages
+
+  async function loadSources() {
+    const res = await fetch("/api/sources");
+    availableSources = await res.json();
+    sourcesBox.innerHTML = "";
+    for (const [key, name] of Object.entries(availableSources)) {
+      const label = document.createElement("label");
+      label.innerHTML = `<input type="checkbox" value="${key}" checked> ${name}`;
+      sourcesBox.appendChild(label);
+    }
+  }
+
+  function renderRecents() {
+    recentsEl.innerHTML = "";
+    recentSearches.slice(0, 6).forEach(term => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = term;
+      b.onclick = () => { document.getElementById("q").value = term; form.requestSubmit(); };
+      recentsEl.appendChild(b);
+    });
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  }
+
+  function esc(s) {
+    const div = document.createElement("div");
+    div.textContent = s || "";
+    return div.innerHTML;
+  }
+
+  function renderPager(data) {
+    const pager = document.getElementById("pager");
+    pager.innerHTML = "";
+    if (!data.pages || data.pages <= 1) return;
+    const cur = data.page, last = data.pages;
+    const mk = (label, page, opts = {}) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      if (opts.current) b.className = "current";
+      b.disabled = !!opts.disabled;
+      if (!opts.disabled && !opts.current) b.onclick = () => runSearch(page);
+      return b;
+    };
+    pager.appendChild(mk("‹", cur - 1, { disabled: cur <= 1 }));
+    const windowStart = Math.max(1, cur - 3);
+    const windowEnd = Math.min(last, cur + 3);
+    if (windowStart > 1) { pager.appendChild(mk("1", 1)); if (windowStart > 2) pager.appendChild(mk("…", 0, { disabled: true })); }
+    for (let p = windowStart; p <= windowEnd; p++) pager.appendChild(mk(String(p), p, { current: p === cur }));
+    if (windowEnd < last) { if (windowEnd < last - 1) pager.appendChild(mk("…", 0, { disabled: true })); pager.appendChild(mk(String(last), last)); }
+    pager.appendChild(mk("›", cur + 1, { disabled: cur >= last }));
+  }
+
+  async function generateCvBlob(offer) {
+    const res = await fetch("/api/cv/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: offer.title,
+        company: offer.company,
+        location: offer.location,
+        description: offer.description_full || offer.description,
+      }),
+    });
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => ({}))).detail;
+      throw new Error(detail || `Le serveur a répondu ${res.status}.`);
+    }
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const m = disposition.match(/filename="(.+?)"/);
+    const filename = m ? m[1] : "cv_adapte.tex";
+    const blob = await res.blob();
+    return { blob, filename };
+  }
+
+  function triggerDownload(blob, filename) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function downloadCv(offer, btn) {
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.textContent = "Génération…";
+    try {
+      const { blob, filename } = await generateCvBlob(offer);
+      triggerDownload(blob, filename);
+    } catch (err) {
+      alert(`Génération du CV impossible : ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+
+  async function downloadLetter(offer, btn) {
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.textContent = "Génération…";
+    try {
+      const res = await fetch("/api/letter/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: offer.title,
+          company: offer.company,
+          location: offer.location,
+          description: offer.description_full || offer.description,
+        }),
+      });
+      if (!res.ok) {
+        const detail = (await res.json().catch(() => ({}))).detail;
+        throw new Error(detail || `Le serveur a répondu ${res.status}.`);
+      }
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const m = disposition.match(/filename="(.+?)"/);
+      const filename = m ? m[1] : "lettre_motivation.docx";
+      triggerDownload(await res.blob(), filename);
+    } catch (err) {
+      alert(`Génération de la lettre impossible : ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+
+  async function prepareApplication(offer, btn) {
+    if (!offer.url) {
+      alert("Cette offre n'a pas de lien direct pour postuler.");
+      return;
+    }
+    // Ouvre l'onglet de l'offre TOUT DE SUITE (un clic utilisateur est requis
+    // par le navigateur pour autoriser l'ouverture ; on ne peut pas le faire
+    // après l'attente réseau sans risquer un blocage de pop-up).
+    const offerTab = window.open(offer.url, "_blank", "noopener");
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.textContent = "Génération du CV…";
+    try {
+      const { blob, filename } = await generateCvBlob(offer);
+      triggerDownload(blob, filename);
+      btn.textContent = "✓ CV téléchargé";
+      if (!offerTab) {
+        // Pop-up bloquée : on rouvre via un lien cliquable de secours.
+        alert("Ton CV est téléchargé. Autorise les pop-ups ou clique sur l'offre pour l'ouvrir.");
+      }
+      setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 2500);
+    } catch (err) {
+      btn.textContent = original;
+      btn.disabled = false;
+      alert(`Le CV n'a pas pu être généré (${err.message}), mais l'offre est ouverte : tu peux postuler avec ton CV de base.`);
+    }
+  }
+
+  async function markApplied(offer, card) {
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(offer),
+      });
+      if (!res.ok) throw new Error(`Le serveur a répondu ${res.status}.`);
+      card.remove();
+      refreshAppsBadge();
+    } catch (err) {
+      alert(`Enregistrement impossible : ${err.message}`);
+    }
+  }
+
+  function renderOffers(data) {
+    statusline.hidden = false;
+    countLabel.textContent = data.count === 0
+      ? "0 offre trouvée"
+      : `${data.count} offre${data.count > 1 ? "s" : ""} trouvée${data.count > 1 ? "s" : ""}`;
+    newLabel.hidden = data.new_count === 0;
+    newLabel.textContent = `${data.new_count} nouveauté${data.new_count > 1 ? "s" : ""}`;
+
+    errorsEl.innerHTML = "";
+    for (const msg of Object.values(data.errors || {})) {
+      const div = document.createElement("div");
+      div.className = "error"; div.textContent = msg;
+      errorsEl.appendChild(div);
+    }
+
+    resultsEl.innerHTML = "";
+    renderPager(data);
+    if (data.count === 0) {
+      resultsEl.innerHTML = `<div class="empty"><strong>Aucune offre pour cette recherche</strong>
+        Essaie des mots-clés plus larges ou retire le filtre de lieu.</div>`;
+      return;
+    }
+    for (const o of data.offers) {
+      const a = document.createElement("a");
+      a.className = "offer"; a.href = o.url || "#"; a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = `
+        <div class="offer-top">
+          <h2>${esc(o.title)}</h2>
+          <span style="display:flex;gap:8px;align-items:center;">
+            ${o.is_new ? '<span class="badge-new">NOUVEAU</span>' : ""}
+            <button type="button" class="prepbtn" title="Génère ton CV adapté ET ouvre l'offre pour postuler, en un seul clic">⚡ Préparer ma candidature</button>
+            <button type="button" class="cvbtn" title="Génère un CV LaTeX adapté à cette offre à partir de ton cv_base.tex (via Gemini)">CV adapté</button>
+            <button type="button" class="ltbtn" title="Génère une lettre de motivation Word adaptée à cette offre à partir de ton CV (via Gemini)">Lettre motiv.</button>
+            <button type="button" class="applybtn" title="Clique ici après avoir postulé : l'offre sera retirée des recherches et suivie dans l'onglet Candidatures">Marquer comme postulée</button>
+          </span>
+        </div>
+        <div class="meta">
+          <span class="src">${esc(o.source)}</span>
+          <span>${esc(o.company)}</span>
+          <span>${esc(o.location)}</span>
+          ${o.contract_type ? `<span>${esc(o.contract_type)}</span>` : ""}
+          <span>${o.experience ? esc(o.experience) : (o.experience_years == null ? "Exp. non précisée · junior OK" : "")}</span>
+          ${o.salary ? `<span>${esc(o.salary)}</span>` : ""}
+          ${o.published_at ? `<span>${fmtDate(o.published_at)}</span>` : ""}
+        </div>
+        ${o.description ? `<p>${esc(o.description)}</p>` : ""}`;
+      a.querySelector(".applybtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        markApplied(o, a);
+      });
+      a.querySelector(".cvbtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        downloadCv(o, e.currentTarget);
+      });
+      a.querySelector(".ltbtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        downloadLetter(o, e.currentTarget);
+      });
+      a.querySelector(".prepbtn").addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        prepareApplication(o, e.currentTarget);
+      });
+      resultsEl.appendChild(a);
+    }
+  }
+
+  async function runSearch(page = 1) {
+    const q = document.getElementById("q").value.trim();
+    if (!q) return;
+    lastQuery = {
+      q,
+      location: document.getElementById("location").value.trim(),
+      experience: document.getElementById("experience").value,
+      contract: document.getElementById("contract").value,
+      sources: [...sourcesBox.querySelectorAll("input:checked")].map(i => i.value).join(","),
+    };
+    goBtn.disabled = true; goBtn.textContent = "Recherche…";
+    try {
+      const params = new URLSearchParams({ ...lastQuery, page: String(page) });
+      const res = await fetch(`/api/search?${params}`);
+      if (!res.ok) throw new Error(`Le serveur a répondu ${res.status}.`);
+      renderOffers(await res.json());
+      recentSearches = [lastQuery.q, ...recentSearches.filter(t => t !== lastQuery.q)];
+      renderRecents();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      errorsEl.innerHTML = `<div class="error">Recherche impossible : ${esc(err.message)}</div>`;
+    } finally {
+      goBtn.disabled = false; goBtn.textContent = "Chercher";
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); runSearch(1); });
+
+  loadSources();
+
+  // ---- Alertes ----
+  const watchList = document.getElementById("watchList");
+  const watchNote = document.getElementById("watchNote");
+  const createWatchBtn = document.getElementById("createWatchBtn");
+  const LEVELS = { junior: "junior", confirme: "confirmé", senior: "senior" };
+  const CONTRACTS = { cdi: "CDI", cdd: "CDD", alternance: "Alternance", stage: "Stage", interim: "Intérim" };
+
+  async function loadWatches() {
+    try {
+      const res = await fetch("/api/watches");
+      const data = await res.json();
+      watchList.innerHTML = "";
+      if (!data.watches.length) {
+        watchNote.textContent = "Aucune alerte. Remplis le formulaire puis clique sur « Créer une alerte » : tu recevras une notification (WhatsApp ou Telegram selon ta config) dès qu'une nouvelle offre correspond.";
+        return;
+      }
+      watchNote.textContent = "Vérification automatique tant que le serveur tourne.";
+      for (const w of data.watches) {
+        const crit = [w.keywords, w.location, LEVELS[w.experience], CONTRACTS[w.contract]].filter(Boolean).join(" · ");
+        const div = document.createElement("div");
+        div.className = "watch-item";
+        div.innerHTML = `<span class="crit">${esc(crit)}</span>`;
+        const del = document.createElement("button");
+        del.textContent = "supprimer";
+        del.onclick = async () => {
+          await fetch(`/api/watches/${w.id}`, { method: "DELETE" });
+          loadWatches();
+        };
+        div.appendChild(del);
+        watchList.appendChild(div);
+      }
+    } catch (err) {
+      watchNote.textContent = "Impossible de charger les alertes.";
+    }
+  }
+
+  createWatchBtn.addEventListener("click", async () => {
+    const keywords = document.getElementById("q").value.trim();
+    if (keywords.length < 2) {
+      watchNote.textContent = "Saisis d'abord des mots-clés dans le champ de recherche.";
+      return;
+    }
+    createWatchBtn.disabled = true; createWatchBtn.textContent = "Création…";
+    try {
+      const res = await fetch("/api/watches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keywords,
+          location: document.getElementById("location").value.trim(),
+          experience: document.getElementById("experience").value,
+          contract: document.getElementById("contract").value,
+          sources: [...sourcesBox.querySelectorAll("input:checked")].map(i => i.value).join(","),
+        }),
+      });
+      if (!res.ok) throw new Error(`Le serveur a répondu ${res.status}.`);
+      const data = await res.json();
+      watchNote.textContent = `Alerte créée : ${data.baseline_count} offres actuelles mémorisées, tu seras notifié des suivantes.`;
+      loadWatches();
+    } catch (err) {
+      watchNote.textContent = `Création impossible : ${err.message}`;
+    } finally {
+      createWatchBtn.disabled = false;
+      createWatchBtn.textContent = "Créer une alerte avec ces critères";
+    }
+  });
+
+  loadWatches();
+
+  // ---- Onglets & candidatures ----
+  const tabSearch = document.getElementById("tabSearch");
+  const tabApps = document.getElementById("tabApps");
+  const searchView = document.getElementById("searchView");
+  const appsView = document.getElementById("appsView");
+  const appsList = document.getElementById("appsList");
+  const appsCount = document.getElementById("appsCount");
+  const STATUS_LABELS = { postule: "Postulé", relance: "Relancé", entretien: "Entretien", refuse: "Refusé", accepte: "Accepté 🎉" };
+
+  function showTab(which) {
+    const apps = which === "apps";
+    tabApps.classList.toggle("active", apps);
+    tabSearch.classList.toggle("active", !apps);
+    appsView.hidden = !apps;
+    searchView.hidden = apps;
+    if (apps) loadApplications();
+  }
+  tabSearch.addEventListener("click", () => showTab("search"));
+  tabApps.addEventListener("click", () => showTab("apps"));
+
+  async function refreshAppsBadge() {
+    try {
+      const res = await fetch("/api/applications");
+      const data = await res.json();
+      const n = data.applications.length;
+      tabApps.textContent = n ? `Candidatures (${n})` : "Candidatures";
+    } catch (e) { /* silencieux */ }
+  }
+
+  function fmtDateTime(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  async function loadApplications() {
+    try {
+      const res = await fetch("/api/applications");
+      const data = await res.json();
+      const apps = data.applications;
+      tabApps.textContent = apps.length ? `Candidatures (${apps.length})` : "Candidatures";
+      appsCount.textContent = apps.length
+        ? `${apps.length} candidature${apps.length > 1 ? "s" : ""} suivie${apps.length > 1 ? "s" : ""}`
+        : "";
+      appsList.innerHTML = "";
+      if (!apps.length) {
+        appsList.innerHTML = `<div class="empty"><strong>Aucune candidature pour l'instant</strong>
+          Depuis l'onglet Recherche, clique sur « ✓ J'ai postulé » sur une offre pour la suivre ici.</div>`;
+        return;
+      }
+      for (const app of apps) {
+        const div = document.createElement("div");
+        div.className = "app-item";
+        const title = app.url
+          ? `<a href="${app.url}" target="_blank" rel="noopener">${esc(app.title)}</a>`
+          : esc(app.title);
+        div.innerHTML = `
+          <div class="info">
+            <h2>${title}</h2>
+            <div class="meta">
+              <span>${esc(app.company)}</span>
+              <span>${esc(app.location)}</span>
+              ${app.contract_type ? `<span>${esc(app.contract_type)}</span>` : ""}
+              <span>Postulé le ${fmtDateTime(app.applied_at)}</span>
+              <span>${esc(app.source)}</span>
+            </div>
+          </div>`;
+        const sel = document.createElement("select");
+        sel.className = "st-" + app.status;
+        for (const st of data.statuses) {
+          const opt = document.createElement("option");
+          opt.value = st; opt.textContent = STATUS_LABELS[st] || st;
+          if (st === app.status) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", async () => {
+          await fetch(`/api/applications/${app.fingerprint}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: sel.value }),
+          });
+          sel.className = "st-" + sel.value;
+        });
+        const rm = document.createElement("button");
+        rm.className = "rm"; rm.type = "button"; rm.textContent = "retirer";
+        rm.onclick = async () => {
+          if (!confirm("Retirer cette candidature du suivi ? L'offre pourra réapparaître dans les recherches.")) return;
+          await fetch(`/api/applications/${app.fingerprint}`, { method: "DELETE" });
+          loadApplications();
+        };
+        div.appendChild(sel);
+        div.appendChild(rm);
+        appsList.appendChild(div);
+      }
+    } catch (err) {
+      appsList.innerHTML = `<div class="error">Chargement impossible : ${esc(err.message)}</div>`;
+    }
+  }
+
+  refreshAppsBadge();
+</script>
+</body>
+</html>

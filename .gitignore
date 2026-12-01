@@ -1,0 +1,14 @@
+# Secrets et données locales — NE JAMAIS versionner
+.env
+*.db
+jobwatch.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# CV personnel
+cv_base.tex
+cv.pdf
